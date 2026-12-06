@@ -74,7 +74,7 @@ Platform-independent. This is what gets decompiled first, because it is the smal
 | iOS | What replaced it in the port |
 |---|---|
 | `EAGLView.m`, `UMK3AppDelegate.m` | `platform/win32_gl.c` (Windows) and `platform/sdl_gl.c` (Linux, SDL2): window, events, the 60 Hz loop in `game_main.c` |
-| `ES1Renderer.m` (GL ES 1.1, fixed pipeline) | The game's fixed-function calls are kept. `render/rgl_front.c` sends them to OpenGL directly, or to `render/rgl_ff.c`, which rebuilds OpenGL 1.1's fixed function for the **Vulkan** (`rgl_vk.c`) and **Direct3D 12** (`rgl_d3d12.c`) back-ends |
+| `ES1Renderer.m` (GL ES 1.1, fixed pipeline) | The game's fixed-function calls are kept. `render/rgl_front.c` sends them to OpenGL directly, or to `render/rgl_ff.c`, which rebuilds OpenGL 1.1's fixed function for the **Vulkan** (`rgl_vk.c`), **Direct3D 12** (`rgl_d3d12.c`) and **OpenGL ES 2** (`rgl_gles2.c`, the PS4 port's) back-ends |
 | `Texture2D.m`, `PVRTexture.m` | `lime/pvr.c` and `lime/png.c` decode PVRTC and PNG to RGBA when the game loads them |
 | `Finch/` (OpenAL, 56 fn) | `platform/win32_audio.c` and `platform/sdl_audio.c`: the port's own mixers for the game's 497 WAVs. Finch itself is a vendored copy of [zoul/Finch](https://github.com/zoul/Finch) (MIT); see [LIME-ENGINE.md](engine/LIME-ENGINE.md) |
 | `GBMusicTrack.m` (AudioToolbox) | MP3 music: Windows' own ACM codec (`win32_audio.c`), SDL2_mixer on Linux (`sdl_audio.c`) |
@@ -184,7 +184,7 @@ src/decomp/        C recovered from the binary, function by function (2,572)
 src/runtime/       the PC side, written for the port
 ├── game_main.c        boot, the 60 Hz frame loop, test switches
 ├── platform/          window, input, audio (Win32 and SDL2), pad database, bundled headers
-├── render/            OpenGL, Vulkan, Direct3D 12; rgl_ff.c (fixed function), rgl_post.c (bloom, tonemap), shaders
+├── render/            OpenGL, Vulkan, Direct3D 12, OpenGL ES 2; rgl_ff.c (fixed function), rgl_post.c (bloom, tonemap), shaders
 ├── lime/              readers for the asset formats (meshset, skin, scene, events, PVR, PNG)
 ├── lime_*.c, draw_gl.c   what was iOS: files, saves, touches, sound, textures, 2D
 ├── fight_runtime.c    the state the menus and the fight engine share

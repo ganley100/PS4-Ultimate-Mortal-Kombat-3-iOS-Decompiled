@@ -35,6 +35,7 @@ The only source of truth is the binary. Nothing enters the tree that is not deri
 | **Decompilation** (`src/decomp/`) | **2,572 / 2,572 (100%)** | LIME 3D engine (109), front end & scenes (291), arcade fight engine (2,172). |
 | **Verification** (`tools/decomp/`) | **100%** | Differential tests against the `armrecomp` ARM→C oracle; 229 data tables checked at build time (`ctest`). |
 | **PC port** (`src/runtime/`) | **Playable — v0.7.7 beta** | OpenGL, Vulkan, Direct3D 12; Windows and Linux; 3:2 / 4:3 / 16:9 / 21:9; keyboard and pads (about 870 pads known through SDL_GameControllerDB); local 2 players, LAN (MULTIPLAYER, Radmin VPN too) and online with rollback; replays; mods. |
+| **PS4 port** (homebrew, jailbroken console) | **Step 1 of 5** | An OpenGL ES 2 renderer (`render/rgl_gles2.c`, `renderer=gles2`) for the PS4's GL, checked on Linux by `tests/rgl_test.c`; not yet built for or run on a PS4 ([PS4-PORT.md](docs/PS4-PORT.md)). |
 | **Launcher** (`launcher/`) | Windows and Linux | Compiles the game with a bundled `zig cc` (nothing to install), updates itself, MODS tools, PROFILE with ACCOUNT (optional; progress in the cloud, the game's leaderboards live) and FRIENDS, STEAM (adds the launcher to the Steam library as a non-Steam game with SteamGridDB artwork). |
 
 Every release is tested by the project's tester, Mary, before the next one builds on it; the [Changelog](docs/CHANGELOG.md) says for each change whether she has played it yet.
@@ -146,6 +147,7 @@ All of them can be changed in the launcher (CONTROLS) or in the game (`Esc`).
 - PHOTO MODE's saved presets, HEIGHT and the fighters' depth order are new in 0.7.0 and not yet played by the tester.
 - On Linux the stage's music is still decoded on the game's thread (Windows decodes it on a thread of its own).
 - MOD HUB: the mods' downloads come from GitHub releases; a network that blocks those cannot download mods.
+- PS4 port: only its renderer exists. OpenGL ES 2 (`renderer=gles2`) passes the renderer test on Linux, but the game itself has not been run with it yet: that needs a PC with the `.ipa`. With it there is no antialiasing and no ENHANCED LIGHTING ([PS4-PORT.md](docs/PS4-PORT.md)).
 
 ## Roadmap
 

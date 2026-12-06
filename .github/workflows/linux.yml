@@ -30,3 +30,29 @@ jobs:
           test ! -e /usr/include/SDL2/SDL.h
       - name: Every game source compiles for Linux
         run: python3 tools/ci_compile_linux.py clang
+
+  # The renderers against the same fixed-function calls (tests/rgl_test.c):
+  # desktop OpenGL and OpenGL ES 2 (render/rgl_gles2.c, the PS4 port's
+  # first step), on Mesa's software rasteriser, pixels checked against what
+  # OpenGL 1.1 defines. UMK3_GLES2_STRICT=1 holds ES 2 to its core alone.
+  renderers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Mesa, EGL, OpenGL ES 2, SDL2, a virtual display
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libsdl2-dev libegl1 libgles2 libegl-mesa0 libgl1-mesa-dri xvfb
+      - name: Build tests/rgl_test.c
+        run: |
+          cc -std=gnu11 -w -o rgl_test tests/rgl_test.c src/runtime/render/rgl_front.c \
+             src/runtime/render/rgl_ff.c src/runtime/render/rgl_gles2.c \
+             src/runtime/render/rgl_vk.c src/runtime/render/rgl_post.c \
+             -Isrc/runtime -Isrc/runtime/platform/vulkan-include -D_stricmp=strcasecmp \
+             $(sdl2-config --cflags --libs) -ldl -lm
+      - name: OpenGL
+        run: xvfb-run -a ./rgl_test opengl
+      - name: OpenGL ES 2
+        run: xvfb-run -a ./rgl_test gles2
+      - name: OpenGL ES 2, core alone
+        run: UMK3_GLES2_STRICT=1 xvfb-run -a ./rgl_test gles2

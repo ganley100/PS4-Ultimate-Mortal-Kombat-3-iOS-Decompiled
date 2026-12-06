@@ -6,11 +6,20 @@
  * test, depth, culling, glReadPixels, and the framebuffer objects of the 3D
  * resolution with multisampling, resolved and scaled onto the window) and
  * the pixels read back, checked against what OpenGL 1.1 defines. Run with
- * the renderer as argument: opengl, vulkan or d3d12.
+ * the renderer as argument: opengl, vulkan, d3d12 or gles2.
  *
  *     zig cc -o rgl_test.exe tests/rgl_test.c src/runtime/render/rgl_*.c
  *            -Isrc/runtime -Isrc/runtime/platform/vulkan-include
  *            -lopengl32 -lgdi32 -luser32
+ *
+ * Linux (SDL2 makes the window and the OpenGL or OpenGL ES 2 context;
+ * Vulkan is not opened from here; with no display, run under xvfb-run):
+ *
+ *     cc -o rgl_test tests/rgl_test.c src/runtime/render/rgl_front.c
+ *        src/runtime/render/rgl_ff.c src/runtime/render/rgl_gles2.c
+ *        src/runtime/render/rgl_vk.c src/runtime/render/rgl_post.c
+ *        -Isrc/runtime -Isrc/runtime/platform/vulkan-include
+ *        -D_stricmp=strcasecmp $(sdl2-config --cflags --libs) -ldl -lm
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,11 +27,22 @@
 #include <math.h>
 #include "platform/gl.h"
 #include "render/rgl.h"
+#ifndef _WIN32
+#  include <SDL.h>
+#  define __stdcall
+#endif
 
 #define W 256
 #define H 256
 
+#ifdef _WIN32
 static HWND g_wnd;
+#else
+static SDL_Window *g_wnd;
+static void *sdl_proc(const char *n) { return SDL_GL_GetProcAddress(n); }
+static void sdl_swap(void) { SDL_GL_SwapWindow(g_wnd); }
+static void sdl_interval(int n) { SDL_GL_SetSwapInterval(n); }
+#endif
 
 void plat_size(int *w, int *h) { *w = W; *h = H; }
 
@@ -73,12 +93,20 @@ static void *proc(const char *n)
 {
     if (rgl_renderer != RGL_OPENGL)
         return rgl_proc(n);
+#ifdef _WIN32
     return (void *)wglGetProcAddress(n);
+#else
+    return SDL_GL_GetProcAddress(n);
+#endif
 }
 
 /* the platform's, which render/rgl_post.c (PHOTO MODE's and GRAPHICS
  * QUALITY's OpenGL pass) asks for its GLSL entry points */
+#ifdef _WIN32
 void *plat_gl_proc(const char *name) { return (void *)wglGetProcAddress(name); }
+#else
+void *plat_gl_proc(const char *name) { return SDL_GL_GetProcAddress(name); }
+#endif
 
 static void frame(void)
 {
@@ -88,12 +116,14 @@ static void frame(void)
 
 int main(int argc, char **argv)
 {
-    WNDCLASSA wc;
-    HDC dc;
     GLuint tex;
     static const unsigned char texel[16] = { 255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255 };
 
     rgl_renderer = rgl_parse(argc > 1 ? argv[1] : "opengl");
+#ifdef _WIN32
+  {
+    WNDCLASSA wc;
+    HDC dc;
     memset(&wc, 0, sizeof wc);
     wc.lpfnWndProc = DefWindowProcA;
     wc.hInstance = GetModuleHandleA(NULL);
@@ -119,6 +149,42 @@ int main(int argc, char **argv)
         wglMakeCurrent(dc, wglCreateContext(dc));
         rgl_renderer = RGL_OPENGL;
     }
+  }
+#else
+    /* OpenGL: a compatibility context; OpenGL ES 2: an ES 2.0 one, made
+     * current here and handed to rgl_gles2.c, as sdl_gl.c does */
+    if (rgl_renderer == RGL_VULKAN || rgl_renderer == RGL_D3D12) {
+        printf("%s: not opened by the Linux test\n", rgl_label(rgl_renderer));
+        return 2;
+    }
+    if (SDL_Init(SDL_INIT_VIDEO) != 0) {
+        printf("SDL_Init: %s\n", SDL_GetError());
+        return 2;
+    }
+    if (rgl_renderer == RGL_GLES2) {
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+    } else
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_COMPATIBILITY);
+    SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+    SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
+    SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, 8);
+    g_wnd = SDL_CreateWindow("rgl test", 0, 0, W, H, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
+    if (!g_wnd || !SDL_GL_CreateContext(g_wnd)) {
+        printf("no %s context: %s\n", rgl_label(rgl_renderer), SDL_GetError());
+        return 2;
+    }
+    if (rgl_renderer == RGL_GLES2) {
+        rgl_gles2_proc = sdl_proc;
+        rgl_gles2_swap = sdl_swap;
+        rgl_gles2_interval = sdl_interval;
+        if (!rgl_open(g_wnd, W, H)) {
+            printf("OpenGL ES 2 did not open\n");
+            return 1;
+        }
+    }
+#endif
     printf("%s: %s\n", rgl_label(rgl_renderer), (const char *)glGetString(GL_RENDERER));
 
     /* 1. clear */
@@ -294,7 +360,7 @@ int main(int argc, char **argv)
      * lines through the squares' centres meet it is dark (the fighter's
      * shade, the stage's lighter); beside the red one's shadow, in the map,
      * and a corner of it out of the map, lit. */
-    if (rgl_renderer != RGL_OPENGL) {
+    if (rgl_renderer == RGL_VULKAN || rgl_renderer == RGL_D3D12) {
         static const float dir[3] = { 0.2316f, 0.4169f, -0.8789f };   /* rgl_ff.c's light */
         float P[16], V[16], f[3], s[3], u[3], l;
         float eye[3] = { 0.0f, -6.0f, 4.0f };
@@ -380,6 +446,99 @@ int main(int argc, char **argv)
         frame();
         rgl_shadows = 0;
         frame();                        /* the map let go */
+    }
+
+    /* 11b. OpenGL ES 2 has no shadow map: with REAL-TIME SHADOWS asked
+     * for, the scene is drawn as it is without them, and nothing breaks */
+    if (rgl_renderer == RGL_GLES2) {
+        rgl_shadows = 1;
+        glViewport(0, 0, W, H);
+        glClearColor(0, 0, 0, 1);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        glMatrixMode(GL_PROJECTION);
+        glLoadIdentity();
+        glOrtho(0, W, 0, H, -1, 1);
+        glMatrixMode(GL_MODELVIEW);
+        glLoadIdentity();
+        rgl_shadow_camera(1);
+        glEnable(GL_DEPTH_TEST);
+        glColor4f(1, 1, 1, 1);
+        quad(0, 0, 256, 256, 0);
+        rgl_shadow_caster(1);
+        glColor4f(1, 0, 0, 1);
+        quad_z(96, 96, 160, 160, 0.5f, 1);
+        rgl_shadow_caster(0);
+        glDisable(GL_DEPTH_TEST);
+        rgl_shadow_camera(0);
+        expect("no shadow map: the floor", 20, 20, 255, 255, 255);
+        expect("no shadow map: the caster", 128, 128, 255, 0, 0);
+        if (rgl_shadow_active()) {
+            printf("  FAIL shadows reported active with no shadow map\n");
+            g_fail++;
+        }
+        frame();
+        rgl_shadows = 0;
+    }
+
+    /* 12. a texture whose sides are not powers of two (the game's screens
+     * and fonts have them), drawn with mipmapped sampling asked for */
+    {
+        static unsigned char px[3 * 5 * 4];
+        GLuint t2;
+        int i;
+        for (i = 0; i < 15; i++) {
+            px[i * 4 + 0] = 0; px[i * 4 + 1] = 0; px[i * 4 + 2] = 255; px[i * 4 + 3] = 255;
+        }
+        glViewport(0, 0, W, H);
+        glMatrixMode(GL_PROJECTION);
+        glLoadIdentity();
+        glOrtho(0, W, 0, H, -1, 1);
+        glMatrixMode(GL_MODELVIEW);
+        glLoadIdentity();
+        glClearColor(0, 0, 0, 1);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        glGenTextures(1, &t2);
+        glBindTexture(GL_TEXTURE_2D, t2);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, 0x8191 /* GL_GENERATE_MIPMAP */, 1);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 3, 5, 0, GL_RGBA, GL_UNSIGNED_BYTE, px);
+        glEnable(GL_TEXTURE_2D);
+        glTexEnvf(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, (float)GL_MODULATE);
+        glColor4f(1, 1, 1, 1);
+        quad(0, 0, 64, 64, 0);
+        quad(64, 0, 72, 8, 0);          /* minified */
+        glDisable(GL_TEXTURE_2D);
+        expect("3x5 texture, magnified", 32, 32, 0, 0, 255);
+        expect("3x5 texture, minified", 68, 4, 0, 0, 255);
+        glDeleteTextures(1, &t2);
+    }
+
+    /* 13. glReadPixels from the window after a blit from it (the window as
+     * a blit's source: a flipped copy of its bottom-left quarter into its
+     * top-right one) */
+    {
+        blit_t blit = (blit_t)proc("glBlitFramebuffer");
+        bind_t bindfb = (bind_t)proc("glBindFramebuffer");
+        if (blit && bindfb) {
+            glMatrixMode(GL_PROJECTION);
+            glLoadIdentity();
+            glOrtho(0, W, 0, H, -1, 1);
+            glMatrixMode(GL_MODELVIEW);
+            glLoadIdentity();
+            glClearColor(0, 0, 0, 1);
+            glClear(GL_COLOR_BUFFER_BIT);
+            glColor4f(1, 0, 0, 1);
+            quad(0, 0, 128, 64, 0);         /* red: the bottom half of the quarter */
+            glColor4f(0, 1, 0, 1);
+            quad(0, 64, 128, 128, 0);       /* green: its top half */
+            bindfb(0x8CA8, 0);
+            bindfb(0x8CA9, 0);
+            blit(0, 0, 128, 128, 128, 256, 256, 128, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+            expect("window blit, flipped: green at the bottom", 192, 140, 0, 255, 0);
+            expect("window blit, flipped: red at the top", 192, 240, 255, 0, 0);
+            expect("window blit: its source kept", 64, 32, 255, 0, 0);
+        }
     }
 
     printf("%s: %d failed\n", rgl_label(rgl_renderer), g_fail);

@@ -10,6 +10,13 @@ binary addresses, the checks run -- is in [PROGRESS.md](PROGRESS.md).
 
 ## Unreleased
 
+- **OpenGL ES 2 renderer** (`renderer=gles2` in umk3.ini), the first step
+  of a PS4 homebrew port ([PS4-PORT.md](PS4-PORT.md)). It is for systems
+  with no desktop OpenGL or Vulkan. It has no antialiasing and no ENHANCED
+  LIGHTING, and is not offered in the settings menu on a PC. It is checked
+  by the renderer test on Linux. Mary has not played it, and the game has
+  not yet been run with it.
+
 ## 0.7.7 beta (2026-12-05)
 
 - **DLSS 5: NEURAL RENDERING shows again.** Since 22 November the

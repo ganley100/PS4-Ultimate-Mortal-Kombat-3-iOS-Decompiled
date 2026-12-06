@@ -1,6 +1,6 @@
 # Project Status & Progress
 
-**Last updated:** 2026-12-04 (release 0.7.6 beta: the ONLINE screen redesigned, KING OF THE HILL, PROFILE > MY RECORD; the last online update before a hiatus. After it: the repository documented as open source -- THIRD-PARTY-NOTICES.md, docs/HOW-IT-WAS-MADE.md, docs/ONLINE.md, the roadmap in GOALS.md with Android, macOS and Nintendo Switch; Patreon linked to GitHub) · Release history: [CHANGELOG.md](CHANGELOG.md) · How to pick up the work: [HANDOFF.md](HANDOFF.md) · How it was made: [HOW-IT-WAS-MADE.md](HOW-IT-WAS-MADE.md) · How the game is built: [HOW-THE-GAME-WORKS.md](HOW-THE-GAME-WORKS.md)
+**Last updated:** 2026-12-06 (the PS4 port's step 1: an OpenGL ES 2 renderer, `render/rgl_gles2.c`, checked on Linux; [PS4-PORT.md](PS4-PORT.md)). Before that, 2026-12-04 (release 0.7.6 beta: the ONLINE screen redesigned, KING OF THE HILL, PROFILE > MY RECORD; the last online update before a hiatus. After it: the repository documented as open source -- THIRD-PARTY-NOTICES.md, docs/HOW-IT-WAS-MADE.md, docs/ONLINE.md, the roadmap in GOALS.md with Android, macOS and Nintendo Switch; Patreon linked to GitHub) · Release history: [CHANGELOG.md](CHANGELOG.md) · How to pick up the work: [HANDOFF.md](HANDOFF.md) · How it was made: [HOW-IT-WAS-MADE.md](HOW-IT-WAS-MADE.md) · How the game is built: [HOW-THE-GAME-WORKS.md](HOW-THE-GAME-WORKS.md)
 
 This file has two parts. **Current state** says where everything stands
 today, for someone who knows nothing of the project. **Detailed log** is
@@ -114,6 +114,7 @@ Closed problems are in the detailed log and the CHANGELOG, not here.
 | Real displacement (tessellation) of the stages (Mary's spec, 2026-11-26) | **parked by decision with Mary** after steps 1-2 (pipeline, displacement in the domain shader): in a side-view fighting game it shows only at the floor's front edge, parallax gives nearly all of the look, and it costs ~2 ms of GPU. Kept off by default, `tess=1` (with `rt=1`) to experiment; adaptive LOD, recomputed normals and displaced shadows not done |
 | PHOTO MODE's presets, HEIGHT and depth order (0.7.0) | built, not yet played by Mary |
 | TAG TEAM and SIMUL (experimental) | released in 0.7.2, online in 0.7.5; Mary played TAG TEAM's first fights, SIMUL only in scripted fights; not tried between two machines; SIMUL's camera does not zoom out for four |
+| PS4 port: `renderer=gles2` in the game itself (2026-12-06) | the backend passes `tests/rgl_test.c gles2` (32/32, also with `UMK3_GLES2_STRICT=1` and under ASan/UBSan) and every source compiles; **the game has not been run with it**: no `.ipa` where it was built. Next: run it on a PC with the game, then the OpenOrbis build ([PS4-PORT.md](PS4-PORT.md)) |
 | The redesigned ONLINE screen and KING OF THE HILL (0.7.6) | checked with screenshots of every section and three copies on one PC; not yet played by Mary |
 
 ### Where to look next
@@ -137,6 +138,37 @@ stays in `tools/eos` under Epic's licence (Mary's decision: online needs it);
 
 
 ## Detailed log (newest first)
+
+### 2026-12-06 -- PS4 port, step 1: an OpenGL ES 2 renderer
+
+Asked for: a port to a jailbroken PS4 (homebrew). The PS4 has no desktop
+OpenGL or Vulkan; homebrew draws with Piglet, the system's OpenGL ES 2.0.
+The plan, its five steps and the open questions are in
+[PS4-PORT.md](PS4-PORT.md). This session did step 1.
+
+- **`src/runtime/render/rgl_gles2.c`** (new): a fourth backend of
+  `rgl_ff.c`, next to Vulkan and Direct3D 12. It has one GLSL ES 1.00
+  program for the texture environment and the alpha test. Blits are quads,
+  targets are single-sampled, and NPOT textures without the extension are
+  clamped and not mipmapped. The ENHANCED LIGHTING hooks are NULL. Entry
+  points come through `rgl_gles2_proc`, so nothing links against GL.
+- **Wiring:** `RGL_GLES2` (rgl.h, after the others so the menu's numbers
+  stay put), `rgl_parse("gles2")`, `rgl_open`, an ES 2.0 context in
+  `sdl_gl.c` with desktop OpenGL as its fallback, and the settings menu's
+  name and save. The file was added to CMake, `launcher/app/lib/compile.js`
+  and `tools/ci_compile_linux.py`.
+- **`tests/rgl_test.c`** now builds on Linux (SDL2), not only on Windows. It
+  takes `gles2`, and has new checks: an NPOT texture with mipmapped sampling,
+  a flipped blit from the window, and shadows asked for with no shadow map.
+  A new CI job, `renderers` in `.github/workflows/linux.yml`, runs
+  `opengl`, `gles2` and strict `gles2` on Mesa under Xvfb.
+
+Checked: `rgl_test opengl` 30/30 (the reference), `gles2` 32/32,
+`UMK3_GLES2_STRICT=1 gles2` 32/32, both `gles2` runs again under
+AddressSanitizer and UBSan with no errors, `tools/ci_compile_linux.py clang`
+94/94, launcher `npm test` 39 pass / 4 skipped. **Not checked:** the game
+with `renderer=gles2`. The data tables come from the `.ipa`, which was not
+available here. Nothing in `src/decomp/` was touched.
 
 ### 2026-12-05 -- 0.7.7 beta: neural rendering back, PROFILE pages, the online count
 

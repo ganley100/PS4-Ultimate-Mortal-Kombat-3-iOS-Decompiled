@@ -86,6 +86,12 @@ static void drawable(int *w, int *h)
         SDL_GL_GetDrawableSize(g_wnd, w, h);
 }
 
+/* OpenGL ES 2's (render/rgl_gles2.c): its entry points, the swap and the
+ * swap interval, through SDL */
+static void *es_proc(const char *name) { return SDL_GL_GetProcAddress(name); }
+static void es_swap(void) { SDL_GL_SwapWindow(g_wnd); }
+static void es_interval(int n) { SDL_GL_SetSwapInterval(n); }
+
 bool plat_open(const char *title, int width, int height)
 {
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER) != 0) {
@@ -109,6 +115,53 @@ bool plat_open(const char *title, int width, int height)
     SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE, 8);
     SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, 8);
 
+    if (rgl_renderer == RGL_GLES2) {
+        /* OpenGL ES 2 (render/rgl_gles2.c): an ES 2.0 context, the game's
+         * fixed-function calls through rgl_ff.c; desktop OpenGL if there
+         * is none */
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+        g_wnd = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+                                 width, height, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE |
+                                 SDL_WINDOW_ALLOW_HIGHDPI);
+        if (g_wnd && (g_ctx = SDL_GL_CreateContext(g_wnd)) != NULL) {
+            SDL_GL_MakeCurrent(g_wnd, g_ctx);
+            rgl_gles2_proc = es_proc;
+            rgl_gles2_swap = es_swap;
+            rgl_gles2_interval = es_interval;
+            if (rgl_open(g_wnd, width, height)) {
+                SDL_StartTextInput();
+                g_quit = false;
+                g_focused = true;
+                g_freq = SDL_GetPerformanceFrequency();
+                g_start = SDL_GetPerformanceCounter();
+                return true;
+            }
+        }
+        SDL_Log("OpenGL ES 2: %s; drawing with OpenGL", g_wnd ? SDL_GetError() : "no window");
+        if (g_ctx) {
+            SDL_GL_DeleteContext(g_ctx);
+            g_ctx = NULL;
+        }
+        if (g_wnd) {
+            SDL_DestroyWindow(g_wnd);
+            g_wnd = NULL;
+        }
+        rgl_renderer = RGL_OPENGL;
+#ifdef __EMSCRIPTEN__
+        return false;                   /* WebGL has no other */
+#else
+        SDL_GL_ResetAttributes();
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_COMPATIBILITY);
+        SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+        SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
+        SDL_GL_SetAttribute(SDL_GL_RED_SIZE, 8);
+        SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE, 8);
+        SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE, 8);
+        SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, 8);
+#endif
+    }
 #ifndef __EMSCRIPTEN__
     if (rgl_renderer == RGL_VULKAN) {
         g_wnd = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,

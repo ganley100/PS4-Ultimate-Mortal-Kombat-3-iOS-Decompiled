@@ -118,6 +118,8 @@ int rgl_parse(const char *name)
         return RGL_OPENGL;
     if (strcmp(name, "vulkan") == 0 || strcmp(name, "VULKAN") == 0)
         return RGL_VULKAN;
+    if (strcmp(name, "gles2") == 0 || strcmp(name, "GLES2") == 0 || strcmp(name, "gles") == 0)
+        return RGL_GLES2;
 #ifdef _WIN32
     if (strcmp(name, "d3d12") == 0 || strcmp(name, "D3D12") == 0
         || strcmp(name, "dx12") == 0 || strcmp(name, "directx12") == 0)
@@ -128,7 +130,8 @@ int rgl_parse(const char *name)
 
 const char *rgl_label(int r)
 {
-    return r == RGL_VULKAN ? "Vulkan" : r == RGL_D3D12 ? "Direct3D 12" : "OpenGL";
+    return r == RGL_VULKAN ? "Vulkan" : r == RGL_D3D12 ? "Direct3D 12"
+         : r == RGL_GLES2 ? "OpenGL ES 2" : "OpenGL";
 }
 
 /* the driver's entry point by name; a missing one is fatal, as it was */
@@ -267,6 +270,8 @@ int rgl_open(void *window, int width, int height)
 #else
     g_b = &rgl_vk;
 #endif
+    if (rgl_renderer == RGL_GLES2)
+        g_b = &rgl_gles2;
     printf("renderer: %s\n", g_b->name);
     if (!g_b->open(window, width, height)) {
         printf("renderer: %s did not start, drawing with OpenGL\n", g_b->name);

@@ -22,7 +22,10 @@
 
 #include <stddef.h>
 
-enum { RGL_OPENGL, RGL_VULKAN, RGL_D3D12 };
+/* RGL_GLES2 (umk3.ini renderer=gles2): OpenGL ES 2.0 through rgl_ff.c, for
+ * systems with neither desktop OpenGL nor Vulkan (the PS4's homebrew GL);
+ * after the others, so their numbers stay as the settings menu has them */
+enum { RGL_OPENGL, RGL_VULKAN, RGL_D3D12, RGL_GLES2 };
 
 /* What draws: umk3.ini renderer=opengl|vulkan|d3d12, set before the window
  * opens; a backend that cannot start falls back to OpenGL. */
@@ -250,6 +253,7 @@ typedef struct {
 } rgl_light_block;                         /* 1168 bytes */
 
 extern rgl_backend rgl_vk;
+extern rgl_backend rgl_gles2;
 #ifdef _WIN32
 extern rgl_backend rgl_d3d12;
 #endif
@@ -258,6 +262,13 @@ extern rgl_backend rgl_d3d12;
  * before rgl_open); Windows makes its own from the HWND. */
 extern const char *const *(*rgl_vk_instance_exts)(unsigned *count);
 extern int (*rgl_vk_make_surface)(void *window, void *instance, void *surface);
+
+/* OpenGL ES 2 (rgl_gles2.c): the platform makes the context current and
+ * sets these before rgl_open -- the entry points by name, the swap, and the
+ * swap interval (NULL: left as the platform set it) */
+extern void *(*rgl_gles2_proc)(const char *name);
+extern void (*rgl_gles2_swap)(void);
+extern void (*rgl_gles2_interval)(int n);
 
 /* ENHANCED LIGHTING (umk3.ini rt_shadows=1, experimental; rgl_ff.c): the
  * REAL-TIME SHADOWS below, and with them every texture drawn with relief,

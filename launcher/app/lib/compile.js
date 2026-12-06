@@ -287,12 +287,14 @@ async function compileGame({
         );
     }
     /* what draws: every GL call through rgl_front.c, to OpenGL or to the
-     * Vulkan / Direct3D 12 fixed-function layer (src/runtime/render) */
+     * Vulkan / Direct3D 12 / OpenGL ES 2 fixed-function layer
+     * (src/runtime/render) */
     sources.push(
         path.join(rootDir, 'src/runtime/render/rgl_front.c'),
         path.join(rootDir, 'src/runtime/render/rgl_ff.c'),
         path.join(rootDir, 'src/runtime/render/rgl_post.c'),
-        path.join(rootDir, 'src/runtime/render/rgl_vk.c')
+        path.join(rootDir, 'src/runtime/render/rgl_vk.c'),
+        path.join(rootDir, 'src/runtime/render/rgl_gles2.c')
     );
 
     /* SMOOTH MODELS: Blender's Weld and Subdivision Surface (GPL), with the

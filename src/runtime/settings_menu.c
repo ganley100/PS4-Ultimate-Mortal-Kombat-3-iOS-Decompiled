@@ -79,7 +79,9 @@ static const struct { const char *code, *es, *en; } k_lang[] = {
 };
 #define N_LANG (int)(sizeof k_lang / sizeof k_lang[0])
 
-/* RGL_OPENGL, RGL_VULKAN and, on Windows, RGL_D3D12, in that order */
+/* RGL_OPENGL, RGL_VULKAN and, on Windows, RGL_D3D12, in that order;
+ * RGL_GLES2 (a console's, umk3.ini renderer=gles2) is not offered, only
+ * named and kept */
 #ifdef _WIN32
 #define N_REND 3
 #else
@@ -87,7 +89,8 @@ static const struct { const char *code, *es, *en; } k_lang[] = {
 #endif
 static const char *rend_name(int r)
 {
-    return r == RGL_VULKAN ? "VULKAN" : r == RGL_D3D12 ? "DIRECTX 12" : "OPENGL";
+    return r == RGL_VULKAN ? "VULKAN" : r == RGL_D3D12 ? "DIRECTX 12"
+         : r == RGL_GLES2 ? "OPENGL ES 2" : "OPENGL";
 }
 
 static int lang_index(void)
@@ -2729,7 +2732,8 @@ static void save_ini(void)
     put("hide_controls", "%d", g.hidectl);
     put("language", "%s", port_language());
     put("renderer", "%s", port_renderer() == RGL_VULKAN ? "vulkan"
-                        : port_renderer() == RGL_D3D12 ? "d3d12" : "opengl");
+                        : port_renderer() == RGL_D3D12 ? "d3d12"
+                        : port_renderer() == RGL_GLES2 ? "gles2" : "opengl");
     put("smooth_anims", "%d", port_smooth_anims);
     put("noob_saibot", "%d", port_noob_saibot);
     put("human_smoke_cell", "%d", port_human_smoke_cell);
