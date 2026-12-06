@@ -1,6 +1,7 @@
 # PS4 port (jailbroken console, homebrew)
 
 **Status:** step 1 of 5 done (an OpenGL ES 2 renderer, checked on Linux).
+Step 2 started: findings below; blocked on getting the OpenOrbis toolchain.
 Nothing has run on a PS4 yet.
 
 The game runs on a jailbroken PS4 as homebrew, built from the player's own
@@ -26,7 +27,7 @@ a state key. OpenGL ES 2 became a fourth backend of it.
 | # | Step | Status |
 |---|---|---|
 | 1 | `render/rgl_gles2.c`: an OpenGL ES 2 backend for `rgl_ff.c`, checked on Linux | **done**: `tests/rgl_test.c gles2`, 32 checks pass, CI job `renderers` |
-| 2 | The runtime built with the OpenOrbis toolchain; online (EOS SDK has no PS4 build), Discord and the Windows-only parts left out | not started |
+| 2 | The runtime built with the OpenOrbis toolchain; online (EOS SDK has no PS4 build), Discord and the Windows-only parts left out | **started**: Piglet's setup read from the toolchain's sample; the shader question found; blocked on the toolchain's release download |
 | 3 | PS4 glue: file paths (`/data/umk3/`), the controller, audio out, Piglet's context and swap | not started |
 | 4 | A `.pkg`, and a PC-side script that takes the `.ipa`, extracts the tables and cross-compiles | not started |
 | 5 | Tried on a console by the person who owns it, with logs sent back | not started |
@@ -81,12 +82,48 @@ the next thing to try on a PC with the game:
 `renderer=gles2` in `umk3.ini`, then a fight, the menus and the select
 screen. Expect no antialiasing and no ENHANCED LIGHTING.
 
+## The target console (2026-12-06)
+
+The owner's PS4 is on firmware 14.02. News and guide sites report a
+browser-based jailbreak for 14.02 (Afterglow) that loads GoldHEN 2.4b18.14.
+It must be run again after every boot. GoldHEN is what installs homebrew
+`.pkg` files, so the route of step 4 is open on this firmware. These reports
+come from fan and news sites and have not been checked here.
+
+## Step 2 findings (2026-12-06)
+
+From the OpenOrbis toolchain's own Piglet sample
+(`samples/piglet/piglet/PigletApplication.cpp` in OpenOrbis-PS4-Toolchain):
+
+- The context is made with EGL 1.4 after `scePigletSetConfigurationVSH`
+  (memory sizes, flags). The sample loads `libScePigletv2VSH.sprx` with
+  `sceKernelLoadStartModule`. The platform layer of step 3 will do the
+  same and set `rgl_gles2_proc` to `eglGetProcAddress`, `rgl_gles2_swap`
+  to `eglSwapBuffers`.
+- **Shaders:** the sample never compiles GLSL. It takes shaders, already
+  compiled to PSSL (Sony's format), from the system module
+  `libScePrecompiledShaders.sprx` and hands them to `glShaderBinary`
+  (format 0, the only one Piglet has). `rgl_gles2.c` compiles its two GLSL
+  shaders at run time (`glCompileShader`). Whether Piglet can do that on a
+  retail console is the first thing to test on the hardware. If it cannot,
+  the options are:
+  1. Load the system's shader compiler module, if the firmware has one,
+     before Piglet (unverified).
+  2. Build the backend from shaders in `libScePrecompiledShaders.sprx`, read
+     on the player's console at run time (nothing redistributed). The
+     alpha test needs `discard`, so a shader that has one must exist there.
+  3. Ship PSSL binaries. This needs Sony's shader compiler, which is part of
+     the official SDK. **Not acceptable for this repository.**
+- **Blocked here:** the toolchain's libraries (C library headers, libc++,
+  the system library stubs, `crt1.o`) and its tools (`create-fself`,
+  `PkgTool`) come only as a GitHub release download. This session's network
+  refuses release downloads from repositories outside the project's scope.
+  Nothing PS4-side can be compiled or checked here until the toolchain is
+  available.
+
 ## Open questions for the console
 
-- Which firmware and jailbreak the console is on. This decides which
-  system libraries homebrew can load.
-- Whether Piglet's shader compiler is available at run time. If it is
-  not, the two shaders in `rgl_gles2.c` must be compiled ahead of time.
+- Whether Piglet's `glCompileShader` works (see Step 2 findings).
 - Piglet's extensions: NPOT, depth24, anisotropy.
 - Performance with one vertex upload a draw. `draw_indexed` is NULL, so
   `rgl_ff.c` expands the fighters' indexed meshes. Indexed draws need

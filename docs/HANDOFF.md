@@ -167,7 +167,10 @@ rules that go with it.
   OpenOrbis toolchain (step 2). The renderer test on Linux:
   `cc ... tests/rgl_test.c` (the line is at the top of the file), then
   `xvfb-run -a ./rgl_test gles2`, and the same with
-  `UMK3_GLES2_STRICT=1` for ES 2.0 core alone.
+  `UMK3_GLES2_STRICT=1` for ES 2.0 core alone. Step 2 is blocked: the
+  console is on firmware 14.02 (GoldHEN reported). Piglet may only take
+  precompiled PSSL shaders, and the OpenOrbis release could not be
+  downloaded here ([PS4-PORT.md](PS4-PORT.md), *Step 2 findings*).
 - **Online is on hiatus since 0.7.6.** Everything is built
   ([ONLINE.md](ONLINE.md); stage by stage in
   [research/ONLINE-PHASE-PLAN.md](research/ONLINE-PHASE-PLAN.md)) and checked
