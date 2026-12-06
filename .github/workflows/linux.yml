@@ -42,7 +42,8 @@ jobs:
       - name: Mesa, EGL, OpenGL ES 2, SDL2, a virtual display
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q libsdl2-dev libegl1 libgles2 libegl-mesa0 libgl1-mesa-dri xvfb
+          sudo apt-get install -y -q libsdl2-dev libegl1 libgles2 libegl-mesa0 libgl1-mesa-dri xvfb \
+               libegl-dev libgles-dev
       - name: Build tests/rgl_test.c
         run: |
           cc -std=gnu11 -w -o rgl_test tests/rgl_test.c src/runtime/render/rgl_front.c \
@@ -56,3 +57,8 @@ jobs:
         run: xvfb-run -a ./rgl_test gles2
       - name: OpenGL ES 2, core alone
         run: UMK3_GLES2_STRICT=1 xvfb-run -a ./rgl_test gles2
+      - name: The PS4 Piglet probe, on Mesa (tools/ps4/piglet_probe)
+        run: |
+          cc -std=gnu11 -Wall -Wextra -Werror -o piglet_probe tools/ps4/piglet_probe/src/piglet_probe.c \
+             -Isrc/runtime/render -lEGL -lGLESv2
+          xvfb-run -a ./piglet_probe

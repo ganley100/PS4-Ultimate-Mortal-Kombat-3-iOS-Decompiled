@@ -170,7 +170,10 @@ rules that go with it.
   `UMK3_GLES2_STRICT=1` for ES 2.0 core alone. Step 2 is blocked: the
   console is on firmware 14.02 (GoldHEN reported). Piglet may only take
   precompiled PSSL shaders, and the OpenOrbis release could not be
-  downloaded here ([PS4-PORT.md](PS4-PORT.md), *Step 2 findings*).
+  downloaded here ([PS4-PORT.md](PS4-PORT.md), *Step 2 findings*). The
+  owner builds and runs `tools/ps4/piglet_probe` (README there) and sends
+  back a photo and its log, `umk3_piglet_probe.txt`. Read its bars 3 to 9
+  before going further.
 - **Online is on hiatus since 0.7.6.** Everything is built
   ([ONLINE.md](ONLINE.md); stage by stage in
   [research/ONLINE-PHASE-PLAN.md](research/ONLINE-PHASE-PLAN.md)) and checked

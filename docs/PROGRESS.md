@@ -1,6 +1,6 @@
 # Project Status & Progress
 
-**Last updated:** 2026-12-06 (the PS4 port's step 1: an OpenGL ES 2 renderer, `render/rgl_gles2.c`, checked on Linux; [PS4-PORT.md](PS4-PORT.md)). Before that, 2026-12-04 (release 0.7.6 beta: the ONLINE screen redesigned, KING OF THE HILL, PROFILE > MY RECORD; the last online update before a hiatus. After it: the repository documented as open source -- THIRD-PARTY-NOTICES.md, docs/HOW-IT-WAS-MADE.md, docs/ONLINE.md, the roadmap in GOALS.md with Android, macOS and Nintendo Switch; Patreon linked to GitHub) · Release history: [CHANGELOG.md](CHANGELOG.md) · How to pick up the work: [HANDOFF.md](HANDOFF.md) · How it was made: [HOW-IT-WAS-MADE.md](HOW-IT-WAS-MADE.md) · How the game is built: [HOW-THE-GAME-WORKS.md](HOW-THE-GAME-WORKS.md)
+**Last updated:** 2026-12-06 (the PS4 Piglet probe, `tools/ps4/piglet_probe`, for the owner to run on the console; before it, the PS4 port's step 1: an OpenGL ES 2 renderer, `render/rgl_gles2.c`, checked on Linux; [PS4-PORT.md](PS4-PORT.md)). Before that, 2026-12-04 (release 0.7.6 beta: the ONLINE screen redesigned, KING OF THE HILL, PROFILE > MY RECORD; the last online update before a hiatus. After it: the repository documented as open source -- THIRD-PARTY-NOTICES.md, docs/HOW-IT-WAS-MADE.md, docs/ONLINE.md, the roadmap in GOALS.md with Android, macOS and Nintendo Switch; Patreon linked to GitHub) · Release history: [CHANGELOG.md](CHANGELOG.md) · How to pick up the work: [HANDOFF.md](HANDOFF.md) · How it was made: [HOW-IT-WAS-MADE.md](HOW-IT-WAS-MADE.md) · How the game is built: [HOW-THE-GAME-WORKS.md](HOW-THE-GAME-WORKS.md)
 
 This file has two parts. **Current state** says where everything stands
 today, for someone who knows nothing of the project. **Detailed log** is
@@ -138,6 +138,29 @@ stays in `tools/eos` under Epic's licence (Mary's decision: online needs it);
 
 
 ## Detailed log (newest first)
+
+### 2026-12-06 -- PS4: the console, and a probe for Piglet's shaders
+
+The owner's PS4 is on firmware 14.02. News and guide sites report a
+jailbreak for it, Afterglow, that loads GoldHEN. The toolchain's Piglet
+sample showed that Piglet may only take PSSL shaders that are already
+compiled (`glShaderBinary`, format 0, from `libScePrecompiledShaders`).
+`rgl_gles2.c` compiles GLSL when it starts. The OpenOrbis release could not
+be downloaded in this session, which refuses release downloads outside the
+project's repository, so the console has to answer the question:
+
+- `src/runtime/render/rgl_gles2_shaders.h`: the backend's two shaders, now
+  shared with the probe. `rgl_test gles2` still passes 32/32.
+- `tools/ps4/piglet_probe/`: the probe app (C), its Makefile (adapted from
+  the toolchain's Piglet sample) and a README on building, installing and
+  reading it. It has twelve checks shown as bars, and a log.
+- CI `renderers` builds the probe on Linux with `-Werror` and runs it on
+  Mesa.
+
+Checked: Linux, every check passes and the bars read back right. The PS4
+branch compiles for `x86_64-pc-freebsd12-elf` against the toolchain's
+headers, and its imports match the Piglet sample's. Not checked: link,
+package, console. The plan and options are in [PS4-PORT.md](PS4-PORT.md).
 
 ### 2026-12-06 -- PS4 port, step 1: an OpenGL ES 2 renderer
 

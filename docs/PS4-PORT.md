@@ -1,7 +1,10 @@
 # PS4 port (jailbroken console, homebrew)
 
 **Status:** step 1 of 5 done (an OpenGL ES 2 renderer, checked on Linux).
-Step 2 started: findings below; blocked on getting the OpenOrbis toolchain.
+Step 2 started: findings below. The toolchain could not be downloaded
+here, so a probe app (`tools/ps4/piglet_probe`) was written for the owner
+to build and run on the console. Its results decide how the renderer gets
+its shaders.
 Nothing has run on a PS4 yet.
 
 The game runs on a jailbroken PS4 as homebrew, built from the player's own
@@ -121,9 +124,29 @@ From the OpenOrbis toolchain's own Piglet sample
   Nothing PS4-side can be compiled or checked here until the toolchain is
   available.
 
+## The Piglet probe (2026-12-06)
+
+`tools/ps4/piglet_probe/` (README there) is a homebrew app. It opens Piglet
+as the toolchain's sample does, then tries to compile `rgl_gles2.c`'s own
+two shaders, which now live in `render/rgl_gles2_shaders.h` and are shared
+by both. If they do not compile, it loads a shader compiler module and tries
+again (`libSceShaccVSH.sprx`: the name is a guess). It then draws with them
+into a 64x64 framebuffer and reads the pixels back. It also checks a depth
+framebuffer and an NPOT texture, and lists the system's precompiled
+shaders. Each result is a bar on the screen (drawn with clears, so it shows
+even with no shaders), and a log goes to a USB stick or `/data/`.
+
+Checked: on Linux against Mesa's ES 2 every check passes, and the bars are
+read back from the screen (CI job `renderers`). The PS4 branch compiles
+with the Makefile's flags (`--target=x86_64-pc-freebsd12-elf -fPIC
+-DUMK3_PS4`) against the toolchain's headers, the host's C headers standing
+in for its C library. Its imports are those of the toolchain's Piglet
+sample, plus `sceKernelUsleep`. **Not checked:** linking with a toolchain
+release, packaging, and running on a console. The owner builds and runs it.
+
 ## Open questions for the console
 
-- Whether Piglet's `glCompileShader` works (see Step 2 findings).
+- Whether Piglet's `glCompileShader` works: the probe's bars 3 to 9.
 - Piglet's extensions: NPOT, depth24, anisotropy.
 - Performance with one vertex upload a draw. `draw_indexed` is NULL, so
   `rgl_ff.c` expands the fighters' indexed meshes. Indexed draws need

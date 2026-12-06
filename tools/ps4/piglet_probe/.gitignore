@@ -1,0 +1,7 @@
+# made by `make`, or copied from the OpenOrbis toolchain
+build/
+eboot.bin
+pkg.gp4
+sce_sys/
+sce_module/
+*.pkg
